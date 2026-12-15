@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UID Checker — Tra cứu tài khoản</title>
+<style>
+  :root{
+    --bg:#0b0e14; --bg2:#111622; --card:#151b28; --card2:#1b2333;
+    --line:#26303f; --txt:#e6ecf6; --dim:#8695ab; --dim2:#5f6d82;
+    --acc:#4f8cff; --acc2:#8b5cf6; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444;
+    --gold:#fbbf24; --silver:#cbd5e1; --bronze:#c97a3c;
+    --r:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',sans-serif;
+    background:
+      radial-gradient(900px 500px at 12% -8%, rgba(79,140,255,.18), transparent 60%),
+      radial-gradient(700px 450px at 92% 0%, rgba(139,92,246,.16), transparent 60%),
+      var(--bg);
+    color:var(--txt);min-height:100vh;padding:28px 16px 64px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:920px;margin:0 auto}
+  header{text-align:center;margin-bottom:26px}
+  .brand{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:.3px}
+  .brand .dot{width:11px;height:11px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 16px var(--acc)}
+  header p{color:var(--dim);font-size:13.5px;margin-top:8px;line-height:1.6}
+
+  .panel{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:0 18px 40px -28px #000}
+
+  .search{display:flex;gap:10px;flex-wrap:wrap}
+  .search .field{flex:1 1 260px;position:relative}
+  .search input{
+    width:100%;padding:14px 16px;font-size:16px;font-weight:600;letter-spacing:1px;
+    background:#0d1220;border:1px solid var(--line);border-radius:11px;color:var(--txt);outline:none;
+    transition:.18s border-color,.18s box-shadow;font-variant-numeric:tabular-nums;
+  }
+  .search input::placeholder{color:var(--dim2);letter-spacing:.3px;font-weight:500}
+  .search input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(79,140,255,.16)}
+  .search input.bad{border-color:var(--err);box-shadow:0 0 0 3px rgba(239,68,68,.14)}
+  button{font-family:inherit;cursor:pointer;border:0;border-radius:11px;font-weight:700;font-size:14.5px;transition:.16s}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .btn-go{
+    padding:14px 26px;color:#fff;white-space:nowrap;
+    background:linear-gradient(135deg,var(--acc),var(--acc2));
+    box-shadow:0 10px 24px -12px var(--acc);
+  }
+  .btn-go:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.08)}
+  .hint{font-size:12.5px;color:var(--dim2);margin-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .hint b{color:var(--dim)}
+
+  .ghost{background:#1a2233;color:var(--dim);border:1px solid var(--line);padding:9px 14px;font-size:13px}
+  .ghost:hover{color:var(--txt);border-color:#38455c}
+
+  .msg{margin-top:16px;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.6;display:none;border:1px solid}
+  .msg.show{display:block}
+  .msg.err{background:rgba(239,68,68,.09);border-color:rgba(239,68,68,.4);color:#ffb4b4}
+  .msg.ok{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.35);color:#a8e6c0}
+  .msg.info{background:rgba(79,140,255,.08);border-color:rgba(79,140,255,.32);color:#bcd4ff}
+  .msg code{background:#00000055;padding:2px 6px;border-radius:5px;font-size:12.5px;word-break:break-all}
+
+  /* spinner */
+  .spin{width:15px;height:15px;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* result */
+  #result{margin-top:20px;display:none}
+  #result.show{display:block}
+  .hero{
+    display:flex;gap:16px;align-items:center;padding:20px;
+    background:linear-gradient(120deg,rgba(79,140,255,.16),rgba(139,92,246,.12)),var(--card);
+    border:1px solid #2b3750;border-radius:var(--r);flex-wrap:wrap
+  }
+  .ava{
+    width:66px;height:66px;border-radius:16px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--acc),var(--acc2));
+    display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;
+    box-shadow:0 10px 26px -14px var(--acc)
+  }
+  .hero .id{flex:1 1 200px;min-width:0}
+  .hero h2{font-size:21px;letter-spacing:.3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hero .sub{color:var(--dim);font-size:13px;margin-top:5px;font-variant-numeric:tabular-nums}
+  .pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .pill{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid;letter-spacing:.3px}
+  .pill.b{background:rgba(79,140,255,.14);border-color:rgba(79,140,255,.45);color:#9cc0ff}
+  .pill.g{background:rgba(34,197,94,.13);border-color:rgba(34,197,94,.45);color:#86efac}
+  .pill.y{background:rgba(245,158,11,.13);border-color:rgba(245,158,11,.45);color:#fcd34d}
+  .pill.r{background:rgba(239,68,68,.13);border-color:rgba(239,68,68,.45);color:#fca5a5}
+  .pill.n{background:#1e2739;border-color:#33405a;color:var(--dim)}
+
+  .sect{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .sect > .head{
+    padding:12px 18px;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;
+    color:var(--dim);background:#121828;border-bottom:1px solid var(--line);display:flex;justify-content:space-between
+  }
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .kv{padding:13px 18px;border-bottom:1px solid #1c2434;border-right:1px solid #1c2434;min-width:0}
+  .kv .k{font-size:11.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px}
+  .kv .v{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kv .v.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:13.5px;letter-spacing:.2px}
+  .kv .v.small{font-size:12.5px;font-weight:500;color:var(--dim)}
+  .kv .v.gold{color:var(--gold)}
+  .rank{display:flex;align-items:center;gap:10px}
+  .rk{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 auto}
+  .rk.gold{background:rgba(251,191,36,.15);color:var(--gold);border:1px solid rgba(251,191,36,.4)}
+  .rk.silver{background:rgba(203,213,225,.12);color:#e2e8f0;border:1px solid rgba(203,213,225,.35)}
+  .rk.bronze{background:rgba(201,122,60,.15);color:var(--bronze);border:1px solid rgba(201,122,60,.4)}
+  .rk.n{background:#1e2739;color:var(--dim);border:1px solid #33405a}
+
+  .tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  pre.json{
+    margin:16px 0 0;background:#080b12;border:1px solid var(--line);border-radius:var(--r);
+    padding:16px;font-size:12.5px;line-height:1.65;color:#9fb3d1;overflow:auto;max-height:420px;
+    font-family:ui-monospace,'SF Mono',Menlo,monospace;white-space:pre;
+  }
+  .jsonbox{display:none}
+  .jsonbox.show{display:block}
+
+  #history{margin-top:18px;display:none}
+  #history.show{display:block}
+  #history .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{background:#121828;border:1px solid var(--line);color:var(--dim);padding:7px 12px;border-radius:9px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+  .chip:hover{color:var(--txt);border-color:var(--acc);background:#16203a}
+
+  /* settings */
+  #settings{margin-top:18px;display:none}
+  #settings.show{display:block}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .row label{font-size:12.5px;color:var(--dim);min-width:132px}
+  .row input[type=text]{
+    flex:1 1 260px;padding:10px 13px;background:#0d1220;border:1px solid var(--line);border-radius:9px;
+    color:var(--txt);font-size:13px;outline:none;font-family:ui-monospace,monospace
+  }
+  .row input[type=text]:focus{border-color:var(--acc)}
+  .row select{
+    padding:10px 12px;background:#0d1220;border:1px solid var(--line);border-radius:9px;color:var(--txt);font-size:13px;outline:none
+  }
+  .note{font-size:12.5px;color:var(--dim2);line-height:1.7;margin-top:12px;padding:12px 14px;background:#0e1421;border-left:3px solid var(--acc);border-radius:8px}
+  .note b{color:var(--dim)}
+  footer{text-align:center;color:var(--dim2);font-size:12px;margin-top:34px;line-height:1.7}
+  @media(max-width:520px){
+    body{padding:18px 12px 48px}
+    .grid{grid-template-columns:1fr 1fr}
+    .kv{padding:11px 13px}
+    .kv .v{font-size:13.5px}
+    .btn-go{width:100%}
+    .hero{padding:16px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span> UID CHECKER</div>
+    <p>Tra cứu thông tin tài khoản theo UID — nhập 5 đến 15 chữ số.</p>
+  </header>
+
+  <div class="panel">
+    <div class="search">
+      <div class="field"><input id="uid" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Nhập UID (5–15 chữ số)" maxlength="15"></div>
+      <button class="btn-go" id="go">Tra cứu</button>
+    </div>
+    <div class="hint">
+      <span>Nguồn dữ liệu: <b>info.botshiff.com</b></span>
+      <span id="modeTxt">Chế độ: <b>tự động</b></span>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="result">
+    <div class="hero">
+      <div class="ava" id="ava">?</div>
+      <div class="id">
+        <h2 id="nick">—</h2>
+        <div class="sub" id="subline">—</div>
+        <div class="pills" id="pills"></div>
+      </div>
+    </div>
+
+    <div class="sect">
+      <div class="head"><span>Thông tin cơ bản</span><span id="hSource"></span></div>
+      <div class="grid" id="gridBasic"></div>
+    </div>
+
+    <div class="sect">
+      <div class="head"><span>Xếp hạng</span></div>
+      <div class="grid" id="gridRank"></div>
+    </div>
+
+    <div class="tools">
+      <button class="ghost" id="toggleJson">Xem JSON gốc</button>
+      <button class="ghost" id="copyJson">Copy JSON</button>
+      <button class="ghost" id="copyLink">Copy link tra cứu</button>
+      <button class="ghost" id="copyUid">Copy UID</button>
+    </div>
+    <div class="jsonbox" id="jsonbox"><pre class="json" id="json"></pre></div>
+  </div>
+
+  <div id="history">
+    <div class="head" style="font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim)">Lịch sử tra cứu</div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="panel" id="settings" style="margin-top:22px">
+    <div class="head" style="font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim);margin-bottom:2px">Thiết lập kết nối</div>
+    <div class="row">
+      <label for="mode">Chế độ gọi API</label>
+      <select id="mode">
+        <option value="auto">Tự động (proxy → trực tiếp)</option>
+        <option value="proxy">Chỉ qua proxy</option>
+        <option value="direct">Chỉ gọi trực tiếp</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="proxyUrl">Proxy URL</label>
+      <input type="text" id="proxyUrl" placeholder="/api/info  hoặc  https://proxy-cua-ban.com/api/info">
+    </div>
+    <div class="row">
+      <label for="endpoint">API gốc</label>
+      <input type="text" id="endpoint" placeholder="https://info.botshiff.com/info">
+    </div>
+    <div class="row">
+      <button class="ghost" id="saveCfg">Lưu thiết lập</button>
+      <button class="ghost" id="testCfg">Kiểm tra kết nối</button>
+      <button class="ghost" id="resetCfg">Mặc định</button>
+    </div>
+    <div class="note">
+      <b>Vì sao cần proxy?</b> Máy chủ <code>info.botshiff.com</code> không gửi header
+      <code>Access-Control-Allow-Origin</code>, nên trình duyệt chặn mọi lệnh gọi trực tiếp (lỗi CORS).
+      Hãy chạy tệp <code>proxy.py</code> đi kèm (Python, không cần cài thêm gì) rồi mở trang qua
+      <code>http://localhost:8080</code> — khi đó proxy và trang cùng nguồn nên gọi được bình thường.
+    </div>
+  </div>
+
+  <footer>
+    Trang chạy hoàn toàn phía trình duyệt. Không lưu dữ liệu lên máy chủ nào.<br>
+    Thiết lập &amp; lịch sử lưu cục bộ trong trình duyệt của bạn.
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- cấu hình ---------- */
+/* ============================================================
+   ⚙️  CHỖ DUY NHẤT BẠN CẦN SỬA KHI DEPLOY LÊN GITHUB PAGES
+   Dán URL proxy của bạn vào PROXY_BASE (Cloudflare Worker / VPS).
+   Ví dụ:  const PROXY_BASE = "https://uid-check.abc123.workers.dev/info";
+   Để trống ("") nếu chạy local kèm proxy.py — khi đó dùng "api/info".
+   ============================================================ */
+const PROXY_BASE = "";
+
+const CFG_KEY = "uidchecker.cfg.v3";
+const HIST_KEY = "uidchecker.hist.v2";
+const DEFAULTS = {
+  mode: PROXY_BASE ? "proxy" : "auto",
+  proxyUrl: PROXY_BASE || "api/info",
+  endpoint: "https://info.botshiff.com/info"
+};
+let cfg = loadCfg();
+let last = null;      // dữ liệu lần tra gần nhất
+
+const $ = id => document.getElementById(id);
+const uidEl = $("uid"), goBtn = $("go"), msgEl = $("msg");
+
+/* ---------- tiện ích ---------- */
+function loadCfg(){
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch { saved = {}; }
+  const c = Object.assign({}, DEFAULTS, saved);
+  /* Nếu đã cấu hình PROXY_BASE trong file mà người dùng chưa từng nhập proxy riêng,
+     tự chuyển sang proxy công khai để trang chạy được ngay sau khi deploy. */
+  if (PROXY_BASE && (!saved.proxyUrl || saved.proxyUrl === "api/info")) {
+    c.proxyUrl = PROXY_BASE;
+    if (!saved.mode || saved.mode === "auto") c.mode = "proxy";
+  }
+  return c;
+}
+function saveCfg(){ try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {} }
+function loadHist(){
+  try { return JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch { return []; }
+}
+function saveHist(list){ try { localStorage.setItem(HIST_KEY, JSON.stringify(list.slice(0,12))); } catch {} }
+
+function say(type, html){
+  msgEl.className = "msg show " + type;
+  msgEl.innerHTML = html;
+}
+function clearMsg(){ msgEl.className = "msg"; msgEl.innerHTML = ""; }
+
+function validUid(v){ return /^[0-9]{5,15}$/.test(v); }
+
+function fmtNum(n){
+  if (n === null || n === undefined || n === "") return "—";
+  const x = Number(n);
+  return Number.isFinite(x) ? x.toLocaleString("vi-VN") : String(n);
+}
+function esc(s){
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+/* ---------- gọi API ---------- */
+function buildUrl(base, uid){
+  if (base.includes("{uid}")) return base.replace(/\{uid\}/g, encodeURIComponent(uid));
+  return base + (base.includes("?") ? "&" : "?") + "uid=" + encodeURIComponent(uid);
+}
+
+async function tryFetch(url){
+  const res = await fetch(url, { method:"GET", cache:"no-store", headers:{ "Accept":"application/json" } });
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); }
+  catch { throw new Error("Phản hồi không phải JSON (HTTP " + res.status + ") tại " + url); }
+  if (!res.ok) {
+    const m = data && (data.error || data.message || data.msg);
+    throw new Error("HTTP " + res.status + (m ? " — " + m : ""));
+  }
+  if (data && data.error && !data.summary && !data.basic_info) throw new Error(data.error);
+  return data;
+}
+
+/* Chèn header CORS không khả thi từ trình duyệt; proxy xử lý phần đó. */
+async function query(uid){
+  const attempts = [];
+  const proxy = (cfg.proxyUrl || "").trim();
+
+  if (cfg.mode !== "direct" && proxy) attempts.push({ label:"proxy", url: buildUrl(proxy, uid) });
+  if (cfg.mode !== "proxy")         attempts.push({ label:"direct", url: buildUrl(cfg.endpoint, uid) });
+
+  const errors = [];
+  for (const a of attempts) {
+    try {
+      const data = await tryFetch(a.url);
+      return { data, via: a.label };
+    } catch (e) {
+      errors.push(a.label + ": " + e.message);
+    }
+  }
+  const err = new Error("ALL_FAILED");
+  err.detail = errors;
+  throw err;
+}
+
+/* ---------- hiển thị ---------- */
+function rankClass(name){
+  const s = String(name || "").toLowerCase();
+  if (s.includes("kim cương") || s.includes("diamond") || s.includes("huyền thoại") || s.includes("grandmaster")) return "gold";
+  if (s.includes("bạch kim") || s.includes("platinum") || s.includes("vàng") || s.includes("gold")) return "silver";
+  if (s.includes("bạc") || s.includes("silver")) return "silver";
+  return "bronze";
+}
+
+function kv(k, v, cls){
+  return '<div class="kv"><div class="k">' + esc(k) + '</div><div class="v ' + (cls||"") + '">' + v + '</div></div>';
+}
+
+function render(data, uid, via){
+  last = data;
+  const s = data.summary || {};
+  const b = data.basic_info || {};
+  const prof = s.profile || data.profile_info || {};
+  const rank = s.ranking || {};
+
+  const nick = s.nickname || b.nickname || "(không tên)";
+  $("nick").textContent = nick;
+  $("ava").textContent = nick.trim().charAt(0).toUpperCase() || "?";
+
+  const uidShow = s.uid || b.account_id || uid;
+  $("subline").innerHTML = "UID <b>" + esc(uidShow) + "</b> · Cấp <b>" + fmtNum(s.level ?? b.level) + "</b>"
+    + " · Khu vực <b>" + esc((s.region_name && s.region_name.vi) || s.region_code || b.region || "—") + "</b>";
+
+  /* pills */
+  const pills = [];
+  if (b.account_type !== undefined || s.account_type !== undefined) {
+    const t = (s.account_type ?? b.account_type);
+    pills.push('<span class="pill n">Loại TK ' + esc(t) + '</span>');
+  }
+  if (s.has_elite_pass) pills.push('<span class="pill y">Elite Pass</span>');
+  if (s.clan) pills.push('<span class="pill b">Clan: ' + esc(s.clan) + '</span>');
+  else pills.push('<span class="pill n">Không bang hội</span>');
+  if (data.total_checks !== undefined) pills.push('<span class="pill n">Lượt tra: ' + fmtNum(data.total_checks) + '</span>');
+  if (via === "proxy") pills.push('<span class="pill g">qua proxy</span>');
+  $("pills").innerHTML = pills.join("");
+
+  $("hSource").textContent = via === "proxy" ? "proxy" : "trực tiếp";
+
+  /* basic */
+  const created = s.created_at || {};
+  const lastlogin = s.last_login_at || {};
+  const credit = (data.credit_score_info && data.credit_score_info.end)
+    ? Math.round(Number(data.credit_score_info.end) / 86400) + " ngày" : "—";
+
+  $("gridBasic").innerHTML = [
+    kv("Tên hiển thị", esc(nick)),
+    kv("UID", esc(uidShow), "mono"),
+    kv("Cấp độ", fmtNum(s.level ?? b.level)),
+    kv("Kinh nghiệm (EXP)", fmtNum(s.exp ?? b.exp)),
+    kv("Lượt yêu thích", fmtNum(s.liked ?? b.liked), "gold"),
+    kv("Khu vực", esc((s.region_name && s.region_name.vi) || s.region_code || b.region || "—")),
+    kv("Ngày tạo", esc(created.formatted || "—"), "small"),
+    kv("Hoạt động cuối", esc(lastlogin.formatted || "—"), "small"),
+    kv("Số ngày kể từ tạo", created.days_ago !== undefined ? fmtNum(created.days_ago) + " ngày" : "—", "small"),
+    kv("Không hoạt động", lastlogin.days_ago !== undefined ? fmtNum(lastlogin.days_ago) + " ngày" : "—", "small"),
+    kv("Avatar ID", esc(prof.avatar_id ?? "—"), "mono small"),
+    kv("Huy hiệu (badge)", esc(s.badge_id ?? b.badge_id ?? "—"), "mono small"),
+    kv("Mùa giải (season)", esc(s.season_id ?? b.season_id ?? "—"), "small"),
+    kv("Kim cương đổi tên", fmtNum((data.diamond_cost_res || {}).diamond_cost)),
+    kv("Điểm tín nhiệm còn", esc(credit), "small"),
+    kv("Thú nuôi", s.pet ? esc(s.pet) : "Không có", "small")
+  ].join("");
+
+  /* rank */
+  const rk = (label, obj, points) => {
+    if (!obj) return kv(label, "—", "small");
+    const name = obj.vi || obj.en || "—";
+    const cls = rankClass(name);
+    return '<div class="kv"><div class="k">' + esc(label) + '</div>'
+      + '<div class="v rank"><span class="rk ' + cls + '">' + esc(String(obj.code || "?").slice(0,3)) + '</span>'
+      + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(name)
+      + (points !== undefined && points !== null ? ' <span style="color:var(--dim);font-weight:500">(' + fmtNum(points) + 'đ)</span>' : '')
+      + '</span></div></div>';
+  };
+
+  $("gridRank").innerHTML = [
+    rk("BR hiện tại", rank.br_rank, rank.br_points),
+    rk("BR cao nhất", rank.br_max_rank),
+    rk("CS hiện tại", rank.cs_rank, rank.cs_points),
+    rk("CS cao nhất", rank.cs_max_rank),
+    kv("Điểm thú nuôi", fmtNum(rank.hippo_points ?? b.hippo_ranking_points)),
+    kv("Hạng thú nuôi", fmtNum(rank.hippo_rank ?? b.hippo_rank), "small"),
+    kv("Vị trí BXH", rank.leaderboard_pos !== null && rank.leaderboard_pos !== undefined ? fmtNum(rank.leaderboard_pos) : "—", "small"),
+    kv("Vị trí đỉnh cao", rank.peak_rank_pos !== null && rank.peak_rank_pos !== undefined ? fmtNum(rank.peak_rank_pos) : "—", "small")
+  ].join("");
+
+  $("json").textContent = JSON.stringify(data, null, 2);
+  $("result").classList.add("show");
+  $("jsonbox").classList.remove("show");
+  $("toggleJson").textContent = "Xem JSON gốc";
+}
+
+/* ---------- lịch sử ---------- */
+function pushHist(uid, nick){
+  const list = loadHist().filter(x => x.uid !== uid);
+  list.unshift({ uid, nick: nick || "" });
+  saveHist(list);
+  renderHist();
+}
+function renderHist(){
+  const list = loadHist();
+  const box = $("history");
+  if (!list.length){ box.classList.remove("show"); return; }
+  box.classList.add("show");
+  $("chips").innerHTML = list.map(x =>
+    '<button class="chip" data-uid="' + esc(x.uid) + '">' + esc(x.uid) + (x.nick ? " · " + esc(x.nick) : "") + '</button>'
+  ).join("");
+}
+
+/* ---------- luồng chính ---------- */
+async function run(uid){
+  if (!validUid(uid)){
+    uidEl.classList.add("bad");
+    say("err", "<b>UID không hợp lệ.</b> Chỉ chấp nhận dãy số từ 5–15 ký tự.");
+    return;
+  }
+  uidEl.classList.remove("bad");
+  goBtn.disabled = true;
+  goBtn.innerHTML = '<span class="spin"></span>Đang tra…';
+  say("info", "Đang gửi yêu cầu tới máy chủ…");
+
+  try {
+    const { data, via } = await query(uid);
+    clearMsg();
+    render(data, uid, via);
+    pushHist(uid, (data.summary && data.summary.nickname) || "");
+    history.replaceState(null, "", "?uid=" + encodeURIComponent(uid));
+  } catch (e) {
+    $("result").classList.remove("show");
+    if (e.message === "ALL_FAILED"){
+      const d = (e.detail || []).join("<br>");
+      say("err",
+        "<b>Không lấy được dữ liệu.</b><br>" + d +
+        "<br><br>Nếu lỗi là <code>Failed to fetch</code> thì đó là chặn CORS: khi chạy local hãy dùng <code>python3 proxy.py</code> rồi mở <code>http://localhost:8080</code>; khi chạy trên GitHub Pages hãy dán URL Cloudflare Worker vào <code>PROXY_BASE</code> đầu đoạn script trong <code>index.html</code>.");
+    } else {
+      say("err", "<b>Lỗi:</b> " + esc(e.message));
+    }
+  } finally {
+    goBtn.disabled = false;
+    goBtn.textContent = "Tra cứu";
+  }
+}
+
+/* ---------- sự kiện ---------- */
+uidEl.addEventListener("input", () => {
+  uidEl.value = uidEl.value.replace(/\D/g, "").slice(0, 15);
+  uidEl.classList.remove("bad");
+});
+uidEl.addEventListener("keydown", e => { if (e.key === "Enter") run(uidEl.value.trim()); });
+goBtn.addEventListener("click", () => run(uidEl.value.trim()));
+
+$("toggleJson").addEventListener("click", () => {
+  const box = $("jsonbox");
+  box.classList.toggle("show");
+  $("toggleJson").textContent = box.classList.contains("show") ? "Ẩn JSON gốc" : "Xem JSON gốc";
+});
+$("copyJson").addEventListener("click", async () => {
+  if (!last) return;
+  await copyText(JSON.stringify(last, null, 2), "Đã copy JSON.");
+});
+$("copyLink").addEventListener("click", async () => {
+  const u = uidEl.value.trim();
+  if (!u) return;
+  const url = location.origin === "null"
+    ? location.href.split("?")[0] + "?uid=" + u
+    : location.origin + location.pathname + "?uid=" + u;
+  await copyText(url, "Đã copy link tra cứu.");
+});
+$("copyUid").addEventListener("click", async () => {
+  const u = uidEl.value.trim();
+  if (u) await copyText(u, "Đã copy UID.");
+});
+
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  uidEl.value = b.dataset.uid;
+  run(b.dataset.uid);
+});
+
+/* thiết lập */
+$("mode").value = cfg.mode;
+$("proxyUrl").value = cfg.proxyUrl;
+$("endpoint").value = cfg.endpoint;
+updateModeTxt();
+
+function updateModeTxt(){
+  const label = { auto:"tự động", proxy:"qua proxy", direct:"trực tiếp" }[cfg.mode] || cfg.mode;
+  $("modeTxt").innerHTML = "Chế độ: <b>" + label + "</b>";
+}
+function readCfgForm(){
+  cfg.mode = $("mode").value;
+  cfg.proxyUrl = $("proxyUrl").value.trim() || DEFAULTS.proxyUrl;
+  cfg.endpoint = $("endpoint").value.trim() || DEFAULTS.endpoint;
+  saveCfg(); updateModeTxt();
+}
+$("saveCfg").addEventListener("click", () => { readCfgForm(); say("ok", "Đã lưu thiết lập."); });
+$("resetCfg").addEventListener("click", () => {
+  cfg = Object.assign({}, DEFAULTS); saveCfg();
+  $("mode").value = cfg.mode; $("proxyUrl").value = cfg.proxyUrl; $("endpoint").value = cfg.endpoint;
+  updateModeTxt(); say("ok", "Đã khôi phục thiết lập mặc định.");
+});
+$("testCfg").addEventListener("click", async () => {
+  readCfgForm();
+  say("info", "Đang kiểm tra kết nối…");
+  try {
+    const { data, via } = await query("123456789");
+    const nick = (data.summary && data.summary.nickname) || "?";
+    say("ok", "Kết nối thành công qua <b>" + via + "</b> — tài khoản thử: <b>" + esc(nick) + "</b>.");
+  } catch (e) {
+    say("err", "<b>Không kết nối được.</b><br>" + esc((e.detail || [e.message]).join(" | ")));
+  }
+});
+
+async function copyText(text, okMsg){
+  try {
+    await navigator.clipboard.writeText(text);
+    const old = msgEl.innerHTML, cls = msgEl.className;
+    say("ok", okMsg);
+    setTimeout(() => { msgEl.innerHTML = old; msgEl.className = cls; }, 1600);
+  } catch {
+    say("err", "Trình duyệt không cho phép copy tự động.");
+  }
+}
+
+/* khởi động: đọc ?uid= */
+(function boot(){
+  renderHist();
+  const p = new URLSearchParams(location.search).get("uid");
+  if (p && validUid(p)) {
+    uidEl.value = p;
+    setTimeout(() => run(p), 120);
+  }
+})();
+</script>
+</body>
+</html>
